@@ -14,23 +14,5 @@ Backend: Java 21Spring Boot 3 & Spring WebFlux (Project Reactor)Spring Security 
 Frontend: Angular (Standalone Components, Signals y RxJS)Consumo de SSE mediante EventSource
 Testing y calidad: JUnit 5, Mockito y StepVerifierPIT (Pitest) para Mutation TestingSonarQube para análisis estático
 Infraestructura: Docker y Docker ComposeGitHub Actions (CI)
-Estructura del repositorio
-pulsecheck/
-├── backend/            # API REST reactiva y motor de health checks (Java 21 / WebFlux)
-│   └── src/main/java/com/pulsecheck/
-│       ├── config/
-│       ├── controller/
-│       ├── dto/
-│       │   ├── request/
-│       │   └── response/
-│       ├── entity/
-│       ├── exception/
-│       ├── mapper/
-│       ├── repository/
-│       ├── security/
-│       ├── service/
-│       │   └── impl/
-│       └── util/
-├── frontend/           # Dashboard web en Angular
-└── docker-compose.yml  # Servicios de base de datos, app y herramientas de calidad
+
 
