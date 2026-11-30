@@ -30,7 +30,7 @@ El objetivo principal de PulseCheck es aplicar en un caso de uso real una arquit
 
 **Backend**
 * Java 21
-* Spring Boot 3 & Spring WebFlux (Project Reactor)
+* Spring Boot 4 & Spring WebFlux (Project Reactor)
 * Spring Security (WebFlux)
 * Spring Data Reactive MongoDB
 
