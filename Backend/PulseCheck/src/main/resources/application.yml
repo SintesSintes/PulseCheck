@@ -11,6 +11,15 @@ spring:
       uri: ${MONGO_URI:mongodb://pulsecheck_user:changeme_secret@localhost:27017/pulsecheck_db?authSource=admin}
       database: ${MONGO_DATABASE:pulsecheck_db}
       auto-index-creation: false
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
 
 mongock:
   migration-scan-package:
@@ -18,14 +27,39 @@ mongock:
   transaction-enabled: false
 
 pulsecheck:
+  infrastructure:
+    # Valores soportados: None (memoria local) | Redis (servidor Redis reactivo)
+    token-store: ${TOKEN_STORE_PROVIDER:None}
+    # Valores soportados: None (log en consola) | Smtp (envío real por correo)
+    email-provider: ${EMAIL_PROVIDER:None}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  security:
+    jwt:
+      secret: ${JWT_SECRET:pulsecheck_dev_secret_key_must_be_at_least_32_bytes_long_2026!}
+      issuer: ${JWT_ISSUER:pulsecheck-api}
+      access-expiration-seconds: ${JWT_ACCESS_EXPIRATION_SECONDS:900}
+      refresh-expiration-seconds: ${JWT_REFRESH_EXPIRATION_SECONDS:604800}
+    cookie:
+      name: ${AUTH_COOKIE_NAME:pulsecheck_refresh_token}
+      secure: ${AUTH_COOKIE_SECURE:false}
+      same-site: ${AUTH_COOKIE_SAME_SITE:Strict}
+      path: ${AUTH_COOKIE_PATH:/api/v1/auth}
+    password-reset:
+      expiration-seconds: ${PASSWORD_RESET_EXPIRATION_SECONDS:900}
+      frontend-reset-url: ${FRONTEND_RESET_PASSWORD_URL:http://localhost:4200/reset-password}
+      mail-from: ${MAIL_FROM:no-reply@pulsecheck.local}
   engine:
     scheduler-tick-ms: ${PULSECHECK_SCHEDULER_TICK_MS:5000}
     max-concurrency: ${PULSECHECK_MAX_CONCURRENCY:20}
     default-timeout-ms: ${PULSECHECK_DEFAULT_TIMEOUT_MS:5000}
 
 management:
+  health:
+    redis:
+      enabled: ${REDIS_HEALTH_ENABLED:false}
+    mail:
+      enabled: ${MAIL_HEALTH_ENABLED:false}
   endpoints:
     web:
       exposure:
