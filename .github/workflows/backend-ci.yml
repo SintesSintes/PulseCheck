@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      - "feat/**"
+      - "chores/**"
     paths:
       - "Backend/PulseCheck/**"
       - ".github/workflows/backend-ci.yml"
