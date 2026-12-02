@@ -1,0 +1,64 @@
+name: Backend CI (PulseCheck)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Backend/PulseCheck/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Backend/PulseCheck/**"
+      - ".github/workflows/backend-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Unit Tests (Java 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: Backend/PulseCheck
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin) with Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: Backend/PulseCheck/pom.xml
+
+      - name: Ensure Maven Wrapper is executable
+        run: chmod +x ./mvnw
+
+      - name: Compile and run unit tests
+        env:
+          SPRING_PROFILES_ACTIVE: test
+          TOKEN_STORE_PROVIDER: None
+          EMAIL_PROVIDER: None
+        run: ./mvnw -B -ntp clean test
+
+      - name: Upload Surefire test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-surefire-reports
+          path: Backend/PulseCheck/target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 7
