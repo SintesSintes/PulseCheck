@@ -9,6 +9,8 @@ public interface MonitorRepository extends ReactiveMongoRepository<Monitor, Stri
 
     Flux<Monitor> findAllByOrderByCreatedAtDesc();
 
+    Flux<Monitor> findByActiveTrue();
+
     Mono<Boolean> existsByUrl(String url);
 
     Mono<Boolean> existsByUrlAndIdNot(String url, String id);
