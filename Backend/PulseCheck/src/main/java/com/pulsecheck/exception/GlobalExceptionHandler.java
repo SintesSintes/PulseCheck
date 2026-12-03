@@ -14,9 +14,6 @@ import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Centralized reactive exception handler producing RFC 7807 {@link ProblemDetail} responses.
- */
 @RestControllerAdvice
 @RequiredArgsConstructor
 public class GlobalExceptionHandler {
@@ -29,6 +26,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(EmailAlreadyRegisteredException.class)
     public ProblemDetail handleEmailAlreadyRegistered(EmailAlreadyRegisteredException ex) {
         return buildProblem(HttpStatus.CONFLICT, "Correo ya registrado", ex.getMessage(), "email-already-registered");
+    }
+
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ProblemDetail handleDuplicateResource(DuplicateResourceException ex) {
+        return buildProblem(HttpStatus.CONFLICT, "Recurso duplicado", ex.getMessage(), "duplicate-resource");
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ProblemDetail handleResourceNotFound(ResourceNotFoundException ex) {
+        return buildProblem(HttpStatus.NOT_FOUND, "Recurso no encontrado", ex.getMessage(), "resource-not-found");
+    }
+
+    @ExceptionHandler(InvalidUrlException.class)
+    public ProblemDetail handleInvalidUrl(InvalidUrlException ex) {
+        return buildProblem(HttpStatus.BAD_REQUEST, "URL inválida", ex.getMessage(), "invalid-url");
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
