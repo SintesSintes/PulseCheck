@@ -1,0 +1,69 @@
+package com.pulsecheck.controller;
+
+import com.pulsecheck.dto.request.CreateMonitorRequest;
+import com.pulsecheck.dto.request.UpdateMonitorRequest;
+import com.pulsecheck.dto.response.MonitorResponse;
+import com.pulsecheck.service.MonitorService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.net.URI;
+
+@RestController
+@RequestMapping("/api/monitors")
+@RequiredArgsConstructor
+public class MonitorController {
+
+    private final MonitorService monitorService;
+
+    @PostMapping
+    public Mono<ResponseEntity<MonitorResponse>> create(@Valid @RequestBody CreateMonitorRequest request) {
+        return monitorService.create(request)
+                .map(response -> ResponseEntity
+                        .created(URI.create("/api/monitors/" + response.id()))
+                        .body(response));
+    }
+
+    @GetMapping
+    public Flux<MonitorResponse> findAll() {
+        return monitorService.findAll();
+    }
+
+    @GetMapping("/{id}")
+    public Mono<ResponseEntity<MonitorResponse>> findById(@PathVariable String id) {
+        return monitorService.findById(id)
+                .map(ResponseEntity::ok);
+    }
+
+    @PutMapping("/{id}")
+    public Mono<ResponseEntity<MonitorResponse>> update(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateMonitorRequest request) {
+        return monitorService.update(id, request)
+                .map(ResponseEntity::ok);
+    }
+
+    @PatchMapping("/{id}/toggle")
+    public Mono<ResponseEntity<MonitorResponse>> toggle(@PathVariable String id) {
+        return monitorService.toggle(id)
+                .map(ResponseEntity::ok);
+    }
+
+    @DeleteMapping("/{id}")
+    public Mono<ResponseEntity<Void>> delete(@PathVariable String id) {
+        return monitorService.delete(id)
+                .thenReturn(ResponseEntity.noContent().build());
+    }
+}
