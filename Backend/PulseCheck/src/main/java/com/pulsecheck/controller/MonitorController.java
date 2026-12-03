@@ -2,7 +2,9 @@ package com.pulsecheck.controller;
 
 import com.pulsecheck.dto.request.CreateMonitorRequest;
 import com.pulsecheck.dto.request.UpdateMonitorRequest;
+import com.pulsecheck.dto.response.HistorySummaryResponse;
 import com.pulsecheck.dto.response.MonitorResponse;
+import com.pulsecheck.service.MonitorHistoryService;
 import com.pulsecheck.service.MonitorService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -27,6 +30,7 @@ import java.net.URI;
 public class MonitorController {
 
     private final MonitorService monitorService;
+    private final MonitorHistoryService monitorHistoryService;
 
     @PostMapping
     public Mono<ResponseEntity<MonitorResponse>> create(@Valid @RequestBody CreateMonitorRequest request) {
@@ -65,5 +69,13 @@ public class MonitorController {
     public Mono<ResponseEntity<Void>> delete(@PathVariable String id) {
         return monitorService.delete(id)
                 .thenReturn(ResponseEntity.noContent().build());
+    }
+
+    @GetMapping("/{id}/history")
+    public Mono<ResponseEntity<HistorySummaryResponse>> getHistory(
+            @PathVariable String id,
+            @RequestParam(name = "limit", required = false) Integer limit) {
+        return monitorHistoryService.getHistory(id, limit)
+                .map(ResponseEntity::ok);
     }
 }

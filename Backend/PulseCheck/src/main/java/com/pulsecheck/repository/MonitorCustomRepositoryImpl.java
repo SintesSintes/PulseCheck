@@ -1,6 +1,7 @@
 package com.pulsecheck.repository;
 
 import com.pulsecheck.entity.Monitor;
+import com.pulsecheck.entity.MonitorStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
@@ -49,6 +50,21 @@ public class MonitorCustomRepositoryImpl implements MonitorCustomRepository {
         AggregationUpdate update = AggregationUpdate.update()
                 .set("active").toValue(BooleanOperators.Not.not("active"))
                 .set("updatedAt").toValue(updatedAt);
+
+        return reactiveMongoTemplate.findAndModify(query, update, RETURN_NEW_OPTIONS, Monitor.class);
+    }
+
+    @Override
+    public Mono<Monitor> updateLastCheckSnapshot(
+            String id,
+            MonitorStatus lastStatus,
+            Long lastLatencyMs,
+            Instant lastCheckedAt) {
+        Query query = Query.query(Criteria.where("_id").is(id));
+        Update update = new Update()
+                .set("lastStatus", lastStatus)
+                .set("lastLatencyMs", lastLatencyMs)
+                .set("lastCheckedAt", lastCheckedAt);
 
         return reactiveMongoTemplate.findAndModify(query, update, RETURN_NEW_OPTIONS, Monitor.class);
     }
