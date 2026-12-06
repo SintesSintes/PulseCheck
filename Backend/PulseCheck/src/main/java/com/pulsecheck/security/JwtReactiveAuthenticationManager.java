@@ -3,6 +3,7 @@ package com.pulsecheck.security;
 import com.pulsecheck.exception.InvalidTokenException;
 import com.pulsecheck.security.store.TokenBlacklistStore;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Primary;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -13,9 +14,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Validates JWT signatures/expiration and checks Redis blacklist revocation reactively.
- */
+@Primary
 @Component
 @RequiredArgsConstructor
 public class JwtReactiveAuthenticationManager implements ReactiveAuthenticationManager {

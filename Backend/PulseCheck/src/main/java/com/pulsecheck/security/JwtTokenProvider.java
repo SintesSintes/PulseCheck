@@ -21,9 +21,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * HMAC-SHA256 implementation of {@link TokenProvider} backed by JJWT and a deterministic {@link Clock}.
- */
 @Component
 public class JwtTokenProvider implements TokenProvider {
 
@@ -71,8 +68,7 @@ public class JwtTokenProvider implements TokenProvider {
                 compactToken,
                 jti,
                 expiresAt,
-                jwtProperties.accessExpirationSeconds()
-        );
+                jwtProperties.accessExpirationSeconds());
     }
 
     @Override

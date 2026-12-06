@@ -10,11 +10,10 @@ import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
-/**
- * Configures reactive CORS policies allowing HttpOnly cookie credentials from whitelisted origins.
- */
 @Configuration
 public class CorsConfig {
+
+    private static final String LAST_EVENT_ID_HEADER = "Last-Event-ID";
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource(CorsProperties corsProperties) {
@@ -31,7 +30,9 @@ public class CorsConfig {
         config.setAllowedHeaders(List.of(
                 HttpHeaders.AUTHORIZATION,
                 HttpHeaders.CONTENT_TYPE,
-                HttpHeaders.ACCEPT
+                HttpHeaders.ACCEPT,
+                HttpHeaders.CACHE_CONTROL,
+                LAST_EVENT_ID_HEADER
         ));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
