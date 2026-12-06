@@ -7,6 +7,7 @@ import com.pulsecheck.repository.CheckResultRepository;
 import com.pulsecheck.repository.MonitorRepository;
 import com.pulsecheck.service.HealthCheckClient;
 import com.pulsecheck.service.HealthCheckEngineService;
+import com.pulsecheck.service.cache.MonitorCacheStore;
 import com.pulsecheck.service.engine.HealthCheckOutcome;
 import com.pulsecheck.service.event.CheckResultEventPublisher;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ public class HealthCheckEngineServiceImpl implements HealthCheckEngineService {
     private final CheckResultRepository checkResultRepository;
     private final HealthCheckClient healthCheckClient;
     private final CheckResultEventPublisher checkResultEventPublisher;
+    private final MonitorCacheStore monitorCacheStore;
     private final EngineProperties engineProperties;
     private final Clock clock;
 
@@ -76,6 +78,8 @@ public class HealthCheckEngineServiceImpl implements HealthCheckEngineService {
                                 savedResult.getLatencyMs(),
                                 savedResult.getCheckedAt()
                         )
+                        .flatMap(updatedMonitor -> monitorCacheStore.evictOnCheckRecorded(monitor.getId())
+                                .thenReturn(updatedMonitor))
                         .doOnNext(ignored -> checkResultEventPublisher.publish(savedResult))
                         .thenReturn(savedResult));
     }

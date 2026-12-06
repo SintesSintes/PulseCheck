@@ -1,11 +1,14 @@
 package com.pulsecheck.service.impl;
 
+import com.pulsecheck.config.CacheProperties;
 import com.pulsecheck.entity.CheckResult;
 import com.pulsecheck.entity.MonitorStatus;
 import com.pulsecheck.exception.ResourceNotFoundException;
 import com.pulsecheck.mapper.CheckResultMapper;
 import com.pulsecheck.repository.CheckResultRepository;
 import com.pulsecheck.repository.MonitorRepository;
+import com.pulsecheck.service.cache.InMemoryMonitorCacheStore;
+import com.pulsecheck.service.cache.MonitorCacheStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,9 +19,12 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -34,14 +40,20 @@ class MonitorHistoryServiceImplTest {
     @Mock
     private CheckResultRepository checkResultRepository;
 
+    private MonitorCacheStore monitorCacheStore;
     private MonitorHistoryServiceImpl historyService;
 
     @BeforeEach
     void setUp() {
+        monitorCacheStore = new InMemoryMonitorCacheStore(
+                new CacheProperties(true, 60L, 30L),
+                Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
+        );
         historyService = new MonitorHistoryServiceImpl(
                 monitorRepository,
                 checkResultRepository,
-                new CheckResultMapper()
+                new CheckResultMapper(),
+                monitorCacheStore
         );
     }
 
@@ -74,7 +86,7 @@ class MonitorHistoryServiceImplTest {
     }
 
     @Test
-    void shouldSanitizeOutOfRangeLimitsAndComputeMetrics() {
+    void shouldSanitizeOutOfRangeLimitsComputeMetricsAndCacheUntilInvalidated() {
         CheckResult upCheck = CheckResult.builder()
                 .id("c2")
                 .monitorId("mon-1")
@@ -96,7 +108,8 @@ class MonitorHistoryServiceImplTest {
 
         when(monitorRepository.existsById("mon-1")).thenReturn(Mono.just(true));
         when(checkResultRepository.findByMonitorIdOrderByCheckedAtDesc("mon-1", PageRequest.of(0, 200)))
-                .thenReturn(Flux.just(upCheck, downCheck));
+                .thenReturn(Flux.just(upCheck, downCheck))
+                .thenReturn(Flux.just(upCheck));
 
         StepVerifier.create(historyService.getHistory("mon-1", 999))
                 .assertNext(summary -> {
@@ -108,6 +121,21 @@ class MonitorHistoryServiceImplTest {
                 })
                 .verifyComplete();
 
-        verify(checkResultRepository).findByMonitorIdOrderByCheckedAtDesc("mon-1", PageRequest.of(0, 200));
+        StepVerifier.create(historyService.getHistory("mon-1", 999))
+                .assertNext(summary -> assertThat(summary.totalChecks()).isEqualTo(2))
+                .verifyComplete();
+
+        verify(checkResultRepository, times(1)).findByMonitorIdOrderByCheckedAtDesc("mon-1", PageRequest.of(0, 200));
+
+        StepVerifier.create(monitorCacheStore.evictOnCheckRecorded("mon-1")).verifyComplete();
+
+        StepVerifier.create(historyService.getHistory("mon-1", 999))
+                .assertNext(summary -> {
+                    assertThat(summary.uptimePercentage()).isEqualTo(100.0);
+                    assertThat(summary.totalChecks()).isEqualTo(1);
+                })
+                .verifyComplete();
+
+        verify(checkResultRepository, times(2)).findByMonitorIdOrderByCheckedAtDesc("mon-1", PageRequest.of(0, 200));
     }
 }

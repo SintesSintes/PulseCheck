@@ -15,6 +15,8 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+      timeout: ${REDIS_TIMEOUT:2s}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
@@ -59,6 +61,32 @@ pulsecheck:
     heartbeat-seconds: ${PULSECHECK_SSE_HEARTBEAT_SECONDS:30}
     max-subscribers: ${PULSECHECK_SSE_MAX_SUBSCRIBERS:100}
     ticket-expiration-seconds: ${PULSECHECK_SSE_TICKET_EXPIRATION_SECONDS:30}
+  http-pool:
+    max-connections: ${PULSECHECK_HTTP_POOL_MAX_CONNECTIONS:500}
+    pending-acquire-timeout-ms: ${PULSECHECK_HTTP_POOL_PENDING_ACQUIRE_TIMEOUT_MS:5000}
+    max-idle-time-ms: ${PULSECHECK_HTTP_POOL_MAX_IDLE_TIME_MS:30000}
+    max-life-time-ms: ${PULSECHECK_HTTP_POOL_MAX_LIFE_TIME_MS:300000}
+    evict-in-background-ms: ${PULSECHECK_HTTP_POOL_EVICT_IN_BACKGROUND_MS:30000}
+  mongo-pool:
+    max-size: ${PULSECHECK_MONGO_POOL_MAX_SIZE:50}
+    min-size: ${PULSECHECK_MONGO_POOL_MIN_SIZE:5}
+    max-wait-time-ms: ${PULSECHECK_MONGO_POOL_MAX_WAIT_TIME_MS:5000}
+    max-connection-idle-time-ms: ${PULSECHECK_MONGO_POOL_MAX_IDLE_TIME_MS:60000}
+    connect-timeout-ms: ${PULSECHECK_MONGO_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${PULSECHECK_MONGO_READ_TIMEOUT_MS:10000}
+  rate-limit:
+    enabled: ${PULSECHECK_RATE_LIMIT_ENABLED:true}
+    window-seconds: ${PULSECHECK_RATE_LIMIT_WINDOW_SECONDS:60}
+    auth-max-requests: ${PULSECHECK_RATE_LIMIT_AUTH_MAX_REQUESTS:10}
+    stream-ticket-max-requests: ${PULSECHECK_RATE_LIMIT_STREAM_TICKET_MAX_REQUESTS:20}
+    api-max-requests: ${PULSECHECK_RATE_LIMIT_API_MAX_REQUESTS:120}
+  concurrency:
+    enabled: ${PULSECHECK_CONCURRENCY_ENABLED:true}
+    max-in-flight-requests: ${PULSECHECK_MAX_IN_FLIGHT_REQUESTS:200}
+  cache:
+    enabled: ${PULSECHECK_CACHE_ENABLED:true}
+    monitors-ttl-seconds: ${PULSECHECK_CACHE_MONITORS_TTL_SECONDS:60}
+    history-ttl-seconds: ${PULSECHECK_CACHE_HISTORY_TTL_SECONDS:30}
 
 management:
   health:

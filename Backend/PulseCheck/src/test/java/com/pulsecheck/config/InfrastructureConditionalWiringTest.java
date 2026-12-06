@@ -2,17 +2,23 @@ package com.pulsecheck.config;
 
 import com.pulsecheck.mapper.CheckResultMapper;
 import com.pulsecheck.security.store.InMemoryPasswordResetTokenStore;
+import com.pulsecheck.security.store.InMemoryRateLimiterStore;
 import com.pulsecheck.security.store.InMemoryRefreshTokenStore;
 import com.pulsecheck.security.store.InMemorySseTicketStore;
 import com.pulsecheck.security.store.InMemoryTokenBlacklistStore;
 import com.pulsecheck.security.store.PasswordResetTokenStore;
+import com.pulsecheck.security.store.RateLimiterStore;
 import com.pulsecheck.security.store.RedisPasswordResetTokenStore;
+import com.pulsecheck.security.store.RedisRateLimiterStore;
 import com.pulsecheck.security.store.RedisRefreshTokenStore;
 import com.pulsecheck.security.store.RedisSseTicketStore;
 import com.pulsecheck.security.store.RedisTokenBlacklistStore;
 import com.pulsecheck.security.store.RefreshTokenStore;
 import com.pulsecheck.security.store.SseTicketStore;
 import com.pulsecheck.security.store.TokenBlacklistStore;
+import com.pulsecheck.service.cache.InMemoryMonitorCacheStore;
+import com.pulsecheck.service.cache.MonitorCacheStore;
+import com.pulsecheck.service.cache.RedisMonitorCacheStore;
 import com.pulsecheck.service.event.CheckResultEventPublisher;
 import com.pulsecheck.service.event.NoOpCheckResultEventPublisher;
 import com.pulsecheck.service.impl.MonitorStreamServiceImpl;
@@ -41,7 +47,8 @@ class InfrastructureConditionalWiringTest {
             JwtProperties.class,
             PasswordResetProperties.class,
             InfrastructureProperties.class,
-            SseProperties.class
+            SseProperties.class,
+            CacheProperties.class
     })
     static class TestInfraDepsConfig {
 
@@ -72,10 +79,14 @@ class InfrastructureConditionalWiringTest {
                     InMemoryRefreshTokenStore.class,
                     InMemoryPasswordResetTokenStore.class,
                     InMemorySseTicketStore.class,
+                    InMemoryRateLimiterStore.class,
+                    InMemoryMonitorCacheStore.class,
                     RedisTokenBlacklistStore.class,
                     RedisRefreshTokenStore.class,
                     RedisPasswordResetTokenStore.class,
                     RedisSseTicketStore.class,
+                    RedisRateLimiterStore.class,
+                    RedisMonitorCacheStore.class,
                     LoggingPasswordResetNotifier.class,
                     SmtpPasswordResetNotifier.class,
                     MonitorStreamServiceImpl.class,
@@ -91,7 +102,10 @@ class InfrastructureConditionalWiringTest {
                     "pulsecheck.security.password-reset.mail-from=no-reply@pulsecheck.local",
                     "pulsecheck.sse.heartbeat-seconds=30",
                     "pulsecheck.sse.max-subscribers=100",
-                    "pulsecheck.sse.ticket-expiration-seconds=30"
+                    "pulsecheck.sse.ticket-expiration-seconds=30",
+                    "pulsecheck.cache.enabled=true",
+                    "pulsecheck.cache.monitors-ttl-seconds=60",
+                    "pulsecheck.cache.history-ttl-seconds=30"
             );
 
     @Test
@@ -107,6 +121,8 @@ class InfrastructureConditionalWiringTest {
                     assertThat(context.getBean(RefreshTokenStore.class)).isInstanceOf(InMemoryRefreshTokenStore.class);
                     assertThat(context.getBean(PasswordResetTokenStore.class)).isInstanceOf(InMemoryPasswordResetTokenStore.class);
                     assertThat(context.getBean(SseTicketStore.class)).isInstanceOf(InMemorySseTicketStore.class);
+                    assertThat(context.getBean(RateLimiterStore.class)).isInstanceOf(InMemoryRateLimiterStore.class);
+                    assertThat(context.getBean(MonitorCacheStore.class)).isInstanceOf(InMemoryMonitorCacheStore.class);
                     assertThat(context.getBean(PasswordResetNotifier.class)).isInstanceOf(LoggingPasswordResetNotifier.class);
                     assertThat(context.getBean(CheckResultEventPublisher.class)).isInstanceOf(MonitorStreamServiceImpl.class);
                 });
@@ -125,6 +141,8 @@ class InfrastructureConditionalWiringTest {
                     assertThat(context.getBean(RefreshTokenStore.class)).isInstanceOf(RedisRefreshTokenStore.class);
                     assertThat(context.getBean(PasswordResetTokenStore.class)).isInstanceOf(RedisPasswordResetTokenStore.class);
                     assertThat(context.getBean(SseTicketStore.class)).isInstanceOf(RedisSseTicketStore.class);
+                    assertThat(context.getBean(RateLimiterStore.class)).isInstanceOf(RedisRateLimiterStore.class);
+                    assertThat(context.getBean(MonitorCacheStore.class)).isInstanceOf(RedisMonitorCacheStore.class);
                     assertThat(context.getBean(PasswordResetNotifier.class)).isInstanceOf(SmtpPasswordResetNotifier.class);
                 });
     }

@@ -7,6 +7,7 @@ import com.pulsecheck.mapper.CheckResultMapper;
 import com.pulsecheck.repository.CheckResultRepository;
 import com.pulsecheck.repository.MonitorRepository;
 import com.pulsecheck.service.MonitorHistoryService;
+import com.pulsecheck.service.cache.MonitorCacheStore;
 import com.pulsecheck.util.MetricsCalculatorUtil;
 import com.pulsecheck.util.MetricsCalculatorUtil.MetricsSummary;
 import lombok.RequiredArgsConstructor;
@@ -26,11 +27,19 @@ public class MonitorHistoryServiceImpl implements MonitorHistoryService {
     private final MonitorRepository monitorRepository;
     private final CheckResultRepository checkResultRepository;
     private final CheckResultMapper checkResultMapper;
+    private final MonitorCacheStore monitorCacheStore;
 
     @Override
     public Mono<HistorySummaryResponse> getHistory(String monitorId, Integer requestedLimit) {
         int sanitizedLimit = sanitizeLimit(requestedLimit);
 
+        return monitorCacheStore.getHistory(monitorId, sanitizedLimit)
+                .switchIfEmpty(Mono.defer(() -> fetchAndComputeHistory(monitorId, sanitizedLimit)
+                        .flatMap(summary -> monitorCacheStore.putHistory(monitorId, sanitizedLimit, summary)
+                                .thenReturn(summary))));
+    }
+
+    private Mono<HistorySummaryResponse> fetchAndComputeHistory(String monitorId, int sanitizedLimit) {
         return monitorRepository.existsById(monitorId)
                 .flatMap(exists -> {
                     if (!Boolean.TRUE.equals(exists)) {
