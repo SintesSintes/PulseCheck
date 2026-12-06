@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+@ValidMonitorTimings
 public record UpdateMonitorRequest(
         @NotBlank(message = "El nombre del monitor es obligatorio")
         @Size(min = 2, max = 100, message = "El nombre del monitor debe tener entre 2 y 100 caracteres")
@@ -29,5 +30,5 @@ public record UpdateMonitorRequest(
         @Min(value = 100, message = "El código HTTP esperado debe estar entre 100 y 599")
         @Max(value = 599, message = "El código HTTP esperado debe estar entre 100 y 599")
         Integer expectedStatusCode
-) {
+) implements MonitorTimingAware {
 }

@@ -10,6 +10,7 @@ import com.pulsecheck.mapper.MonitorMapper;
 import com.pulsecheck.repository.CheckResultRepository;
 import com.pulsecheck.repository.MonitorRepository;
 import com.pulsecheck.service.MonitorService;
+import com.pulsecheck.service.engine.SsrfProtectionGuard;
 import com.pulsecheck.util.UrlValidatorUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -26,27 +27,24 @@ public class MonitorServiceImpl implements MonitorService {
     private final MonitorRepository monitorRepository;
     private final CheckResultRepository checkResultRepository;
     private final MonitorMapper monitorMapper;
+    private final SsrfProtectionGuard ssrfProtectionGuard;
     private final Clock clock;
 
     @Override
     public Mono<MonitorResponse> create(CreateMonitorRequest request) {
-        return normalizeUrlReactive(request.url())
-                .flatMap(normalizedUrl -> monitorRepository.existsByUrl(normalizedUrl)
-                        .flatMap(exists -> {
-                            if (Boolean.TRUE.equals(exists)) {
-                                return Mono.error(duplicateUrlException(normalizedUrl));
-                            }
-                            Monitor monitor = Monitor.createNew(
-                                    request.name(),
-                                    normalizedUrl,
-                                    request.intervalSeconds(),
-                                    request.timeoutMs(),
-                                    request.expectedStatusCode(),
-                                    clock.instant()
-                            );
-                            return monitorRepository.save(monitor)
-                                    .onErrorMap(DuplicateKeyException.class, ex -> duplicateUrlException(normalizedUrl));
-                        }))
+        return validateAndAuthorizeUrl(request.url())
+                .flatMap(normalizedUrl -> {
+                    Monitor monitor = Monitor.createNew(
+                            request.name(),
+                            normalizedUrl,
+                            request.intervalSeconds(),
+                            request.timeoutMs(),
+                            request.expectedStatusCode(),
+                            clock.instant()
+                    );
+                    return monitorRepository.save(monitor)
+                            .onErrorMap(DuplicateKeyException.class, ex -> duplicateUrlException(normalizedUrl));
+                })
                 .map(monitorMapper::toResponse);
     }
 
@@ -65,24 +63,18 @@ public class MonitorServiceImpl implements MonitorService {
 
     @Override
     public Mono<MonitorResponse> update(String id, UpdateMonitorRequest request) {
-        return normalizeUrlReactive(request.url())
-                .flatMap(normalizedUrl -> monitorRepository.existsByUrlAndIdNot(normalizedUrl, id)
-                        .flatMap(exists -> {
-                            if (Boolean.TRUE.equals(exists)) {
-                                return Mono.error(duplicateUrlException(normalizedUrl));
-                            }
-                            return monitorRepository.updateMonitorFields(
-                                            id,
-                                            request.name().trim(),
-                                            normalizedUrl,
-                                            request.intervalSeconds(),
-                                            request.timeoutMs(),
-                                            request.expectedStatusCode(),
-                                            clock.instant()
-                                    )
-                                    .switchIfEmpty(Mono.error(notFoundException(id)))
-                                    .onErrorMap(DuplicateKeyException.class, ex -> duplicateUrlException(normalizedUrl));
-                        }))
+        return validateAndAuthorizeUrl(request.url())
+                .flatMap(normalizedUrl -> monitorRepository.updateMonitorFields(
+                                id,
+                                request.name().trim(),
+                                normalizedUrl,
+                                request.intervalSeconds(),
+                                request.timeoutMs(),
+                                request.expectedStatusCode(),
+                                clock.instant()
+                        )
+                        .switchIfEmpty(Mono.error(notFoundException(id)))
+                        .onErrorMap(DuplicateKeyException.class, ex -> duplicateUrlException(normalizedUrl)))
                 .map(monitorMapper::toResponse);
     }
 
@@ -95,14 +87,15 @@ public class MonitorServiceImpl implements MonitorService {
 
     @Override
     public Mono<Void> delete(String id) {
-        return monitorRepository.findById(id)
+        return monitorRepository.findAndRemoveById(id)
                 .switchIfEmpty(Mono.error(notFoundException(id)))
-                .flatMap(monitor -> checkResultRepository.deleteAllByMonitorId(monitor.getId())
-                        .then(monitorRepository.deleteById(monitor.getId())));
+                .flatMap(removedMonitor -> checkResultRepository.deleteAllByMonitorId(removedMonitor.getId()));
     }
 
-    private Mono<String> normalizeUrlReactive(String rawUrl) {
-        return Mono.fromCallable(() -> UrlValidatorUtil.validateAndNormalize(rawUrl));
+    private Mono<String> validateAndAuthorizeUrl(String rawUrl) {
+        return Mono.fromCallable(() -> UrlValidatorUtil.validateAndNormalize(rawUrl))
+                .flatMap(normalizedUrl -> ssrfProtectionGuard.verifyAllowed(normalizedUrl)
+                        .thenReturn(normalizedUrl));
     }
 
     private DuplicateResourceException duplicateUrlException(String url) {

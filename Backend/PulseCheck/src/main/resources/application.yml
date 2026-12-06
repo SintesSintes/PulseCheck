@@ -24,7 +24,7 @@ spring:
 mongock:
   migration-scan-package:
     - com.pulsecheck.migration
-  transaction-enabled: false
+  transactional: false
 
 pulsecheck:
   infrastructure:

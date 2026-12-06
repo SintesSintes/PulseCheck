@@ -26,4 +26,6 @@ public interface MonitorCustomRepository {
             Long lastLatencyMs,
             Instant lastCheckedAt
     );
+
+    Mono<Monitor> findAndRemoveById(String id);
 }
