@@ -7,6 +7,7 @@ import com.pulsecheck.entity.MonitorStatus;
 import com.pulsecheck.repository.CheckResultRepository;
 import com.pulsecheck.repository.MonitorRepository;
 import com.pulsecheck.service.HealthCheckClient;
+import com.pulsecheck.service.cache.MonitorCacheStore;
 import com.pulsecheck.service.engine.HealthCheckOutcome;
 import com.pulsecheck.service.event.CheckResultEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +26,7 @@ import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,23 +48,28 @@ class HealthCheckEngineServiceImplTest {
     @Mock
     private CheckResultEventPublisher eventPublisher;
 
+    @Mock
+    private MonitorCacheStore monitorCacheStore;
+
     private HealthCheckEngineServiceImpl engineService;
 
     @BeforeEach
     void setUp() {
+        lenient().when(monitorCacheStore.evictOnCheckRecorded(any())).thenReturn(Mono.empty());
         EngineProperties engineProperties = new EngineProperties(true, true, 5000L, 10, 5000L);
         engineService = new HealthCheckEngineServiceImpl(
                 monitorRepository,
                 checkResultRepository,
                 healthCheckClient,
                 eventPublisher,
+                monitorCacheStore,
                 engineProperties,
                 Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
         );
     }
 
     @Test
-    void shouldCheckOnlyDueMonitorsPersistResultUpdateSnapshotAndPublishEvent() {
+    void shouldCheckOnlyDueMonitorsPersistResultUpdateSnapshotEvictCacheAndPublishEvent() {
         Monitor dueNeverChecked = Monitor.builder()
                 .id("m-due-null")
                 .url("https://a.com")
@@ -105,6 +112,9 @@ class HealthCheckEngineServiceImplTest {
         verify(healthCheckClient, never()).executeCheck(notDueYet);
         verify(monitorRepository).updateLastCheckSnapshot("m-due-null", MonitorStatus.UP, 42L, FIXED_NOW);
         verify(monitorRepository).updateLastCheckSnapshot("m-due-elapsed", MonitorStatus.TIMEOUT, 5000L, FIXED_NOW);
+        verify(monitorCacheStore).evictOnCheckRecorded("m-due-null");
+        verify(monitorCacheStore).evictOnCheckRecorded("m-due-elapsed");
+        verify(monitorCacheStore, never()).evictOnCheckRecorded("m-not-due");
     }
 
     @Test

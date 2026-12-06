@@ -10,6 +10,7 @@ import com.pulsecheck.mapper.MonitorMapper;
 import com.pulsecheck.repository.CheckResultRepository;
 import com.pulsecheck.repository.MonitorRepository;
 import com.pulsecheck.service.MonitorService;
+import com.pulsecheck.service.cache.MonitorCacheStore;
 import com.pulsecheck.service.engine.SsrfProtectionGuard;
 import com.pulsecheck.util.UrlValidatorUtil;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class MonitorServiceImpl implements MonitorService {
     private final CheckResultRepository checkResultRepository;
     private final MonitorMapper monitorMapper;
     private final SsrfProtectionGuard ssrfProtectionGuard;
+    private final MonitorCacheStore monitorCacheStore;
     private final Clock clock;
 
     @Override
@@ -45,20 +47,27 @@ public class MonitorServiceImpl implements MonitorService {
                     return monitorRepository.save(monitor)
                             .onErrorMap(DuplicateKeyException.class, ex -> duplicateUrlException(normalizedUrl));
                 })
-                .map(monitorMapper::toResponse);
+                .map(monitorMapper::toResponse)
+                .flatMap(response -> monitorCacheStore.evictOnMonitorMutation(response).thenReturn(response));
     }
 
     @Override
     public Flux<MonitorResponse> findAll() {
-        return monitorRepository.findAllByOrderByCreatedAtDesc()
-                .map(monitorMapper::toResponse);
+        return monitorCacheStore.getAllMonitors()
+                .switchIfEmpty(Mono.defer(() -> monitorRepository.findAllByOrderByCreatedAtDesc()
+                        .map(monitorMapper::toResponse)
+                        .collectList()
+                        .flatMap(monitors -> monitorCacheStore.putAllMonitors(monitors).thenReturn(monitors))))
+                .flatMapMany(Flux::fromIterable);
     }
 
     @Override
     public Mono<MonitorResponse> findById(String id) {
-        return monitorRepository.findById(id)
-                .switchIfEmpty(Mono.error(notFoundException(id)))
-                .map(monitorMapper::toResponse);
+        return monitorCacheStore.getMonitorById(id)
+                .switchIfEmpty(Mono.defer(() -> monitorRepository.findById(id)
+                        .switchIfEmpty(Mono.error(notFoundException(id)))
+                        .map(monitorMapper::toResponse)
+                        .flatMap(response -> monitorCacheStore.putMonitor(response).thenReturn(response))));
     }
 
     @Override
@@ -75,21 +84,24 @@ public class MonitorServiceImpl implements MonitorService {
                         )
                         .switchIfEmpty(Mono.error(notFoundException(id)))
                         .onErrorMap(DuplicateKeyException.class, ex -> duplicateUrlException(normalizedUrl)))
-                .map(monitorMapper::toResponse);
+                .map(monitorMapper::toResponse)
+                .flatMap(response -> monitorCacheStore.evictOnMonitorMutation(response).thenReturn(response));
     }
 
     @Override
     public Mono<MonitorResponse> toggle(String id) {
         return monitorRepository.toggleActive(id, clock.instant())
                 .switchIfEmpty(Mono.error(notFoundException(id)))
-                .map(monitorMapper::toResponse);
+                .map(monitorMapper::toResponse)
+                .flatMap(response -> monitorCacheStore.evictOnMonitorMutation(response).thenReturn(response));
     }
 
     @Override
     public Mono<Void> delete(String id) {
         return monitorRepository.findAndRemoveById(id)
                 .switchIfEmpty(Mono.error(notFoundException(id)))
-                .flatMap(removedMonitor -> checkResultRepository.deleteAllByMonitorId(removedMonitor.getId()));
+                .flatMap(removedMonitor -> checkResultRepository.deleteAllByMonitorId(removedMonitor.getId())
+                        .then(Mono.defer(() -> monitorCacheStore.evictOnMonitorDeleted(removedMonitor.getId()))));
     }
 
     private Mono<String> validateAndAuthorizeUrl(String rawUrl) {

@@ -1,5 +1,6 @@
 package com.pulsecheck.config;
 
+import com.pulsecheck.security.RateLimitWebFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -33,6 +34,12 @@ public class CorsConfig {
                 HttpHeaders.ACCEPT,
                 HttpHeaders.CACHE_CONTROL,
                 LAST_EVENT_ID_HEADER
+        ));
+        config.setExposedHeaders(List.of(
+                HttpHeaders.LOCATION,
+                HttpHeaders.RETRY_AFTER,
+                RateLimitWebFilter.HEADER_RATE_LIMIT_LIMIT,
+                RateLimitWebFilter.HEADER_RATE_LIMIT_REMAINING
         ));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);

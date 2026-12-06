@@ -1,5 +1,6 @@
 package com.pulsecheck.service.impl;
 
+import com.pulsecheck.config.CacheProperties;
 import com.pulsecheck.dto.request.CreateMonitorRequest;
 import com.pulsecheck.dto.request.UpdateMonitorRequest;
 import com.pulsecheck.entity.Monitor;
@@ -10,6 +11,8 @@ import com.pulsecheck.exception.ResourceNotFoundException;
 import com.pulsecheck.mapper.MonitorMapper;
 import com.pulsecheck.repository.CheckResultRepository;
 import com.pulsecheck.repository.MonitorRepository;
+import com.pulsecheck.service.cache.InMemoryMonitorCacheStore;
+import com.pulsecheck.service.cache.MonitorCacheStore;
 import com.pulsecheck.service.engine.SsrfProtectionGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +32,8 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -46,16 +51,20 @@ class MonitorServiceImplTest {
     @Mock
     private SsrfProtectionGuard ssrfProtectionGuard;
 
+    private MonitorCacheStore monitorCacheStore;
     private MonitorServiceImpl monitorService;
 
     @BeforeEach
     void setUp() {
+        Clock clock = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
+        monitorCacheStore = new InMemoryMonitorCacheStore(new CacheProperties(true, 60L, 30L), clock);
         monitorService = new MonitorServiceImpl(
                 monitorRepository,
                 checkResultRepository,
                 new MonitorMapper(),
                 ssrfProtectionGuard,
-                Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
+                monitorCacheStore,
+                clock
         );
     }
 
@@ -132,7 +141,7 @@ class MonitorServiceImplTest {
     }
 
     @Test
-    void shouldListMonitorsOrderedByCreatedAtDesc() {
+    void shouldListMonitorsOrderedByCreatedAtDescAndServeSubsequentReadsFromCache() {
         Monitor newer = Monitor.builder().id("m2").name("New").url("https://b.com").createdAt(FIXED_NOW).build();
         Monitor older = Monitor.builder().id("m1").name("Old").url("https://a.com").createdAt(FIXED_NOW.minusSeconds(10)).build();
 
@@ -142,6 +151,72 @@ class MonitorServiceImplTest {
                 .assertNext(first -> assertThat(first.id()).isEqualTo("m2"))
                 .assertNext(second -> assertThat(second.id()).isEqualTo("m1"))
                 .verifyComplete();
+
+        StepVerifier.create(monitorService.findAll())
+                .assertNext(first -> assertThat(first.id()).isEqualTo("m2"))
+                .assertNext(second -> assertThat(second.id()).isEqualTo("m1"))
+                .verifyComplete();
+
+        verify(monitorRepository, times(1)).findAllByOrderByCreatedAtDesc();
+    }
+
+    @Test
+    void shouldReturnFreshDataImmediatelyAfterUpdateWithoutServingStaleCache() {
+        Monitor initial = Monitor.builder()
+                .id("mon-1")
+                .name("Nombre Viejo")
+                .url("https://viejo.com")
+                .intervalSeconds(60)
+                .timeoutMs(3000)
+                .expectedStatusCode(200)
+                .active(true)
+                .lastStatus(MonitorStatus.UP)
+                .createdAt(FIXED_NOW)
+                .updatedAt(FIXED_NOW)
+                .build();
+
+        Monitor updated = Monitor.builder()
+                .id("mon-1")
+                .name("Nombre Nuevo")
+                .url("https://nuevo.com")
+                .intervalSeconds(30)
+                .timeoutMs(2000)
+                .expectedStatusCode(200)
+                .active(true)
+                .lastStatus(MonitorStatus.UP)
+                .createdAt(FIXED_NOW)
+                .updatedAt(FIXED_NOW)
+                .build();
+
+        when(monitorRepository.findById("mon-1")).thenReturn(Mono.just(initial));
+        when(monitorRepository.findAllByOrderByCreatedAtDesc())
+                .thenReturn(Flux.just(initial))
+                .thenReturn(Flux.just(updated));
+        when(ssrfProtectionGuard.verifyAllowed("https://nuevo.com")).thenReturn(Mono.empty());
+        when(monitorRepository.updateMonitorFields("mon-1", "Nombre Nuevo", "https://nuevo.com", 30, 2000, 200, FIXED_NOW))
+                .thenReturn(Mono.just(updated));
+
+        StepVerifier.create(monitorService.findById("mon-1"))
+                .assertNext(res -> assertThat(res.name()).isEqualTo("Nombre Viejo"))
+                .verifyComplete();
+        StepVerifier.create(monitorService.findAll())
+                .assertNext(res -> assertThat(res.name()).isEqualTo("Nombre Viejo"))
+                .verifyComplete();
+
+        StepVerifier.create(monitorService.update("mon-1",
+                        new UpdateMonitorRequest("Nombre Nuevo", "https://nuevo.com", 30, 2000, 200)))
+                .assertNext(res -> assertThat(res.name()).isEqualTo("Nombre Nuevo"))
+                .verifyComplete();
+
+        StepVerifier.create(monitorService.findById("mon-1"))
+                .assertNext(res -> assertThat(res.name()).isEqualTo("Nombre Nuevo"))
+                .verifyComplete();
+        StepVerifier.create(monitorService.findAll())
+                .assertNext(res -> assertThat(res.name()).isEqualTo("Nombre Nuevo"))
+                .verifyComplete();
+
+        verify(monitorRepository, times(1)).findById("mon-1");
+        verify(monitorRepository, times(2)).findAllByOrderByCreatedAtDesc();
     }
 
     @Test
@@ -233,13 +308,22 @@ class MonitorServiceImplTest {
     }
 
     @Test
-    void shouldRemoveMonitorAtomicallyBeforeBulkDeletingCheckResults() {
-        Monitor removed = Monitor.builder().id("mon-1").name("API").url("https://api.com").build();
-        when(monitorRepository.findAndRemoveById("mon-1")).thenReturn(Mono.just(removed));
+    void shouldRemoveMonitorAtomicallyBeforeBulkDeletingCheckResultsAndEvictCache() {
+        Monitor existing = Monitor.builder().id("mon-1").name("API").url("https://api.com").build();
+        when(monitorRepository.findById("mon-1")).thenReturn(Mono.just(existing)).thenReturn(Mono.empty());
+        when(monitorRepository.findAndRemoveById("mon-1")).thenReturn(Mono.just(existing));
         when(checkResultRepository.deleteAllByMonitorId("mon-1")).thenReturn(Mono.empty());
+
+        StepVerifier.create(monitorService.findById("mon-1"))
+                .assertNext(res -> assertThat(res.id()).isEqualTo("mon-1"))
+                .verifyComplete();
 
         StepVerifier.create(monitorService.delete("mon-1"))
                 .verifyComplete();
+
+        StepVerifier.create(monitorService.findById("mon-1"))
+                .expectError(ResourceNotFoundException.class)
+                .verify();
 
         InOrder order = inOrder(monitorRepository, checkResultRepository);
         order.verify(monitorRepository).findAndRemoveById("mon-1");

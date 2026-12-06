@@ -13,16 +13,14 @@ import java.time.Duration;
 @Configuration
 public class WebClientConfig {
 
-    private static final int MAX_CONNECTIONS = 500;
-    private static final Duration PENDING_ACQUIRE_TIMEOUT = Duration.ofSeconds(5);
-    private static final Duration MAX_IDLE_TIME = Duration.ofSeconds(30);
-
     @Bean
-    public WebClient healthCheckWebClient(EngineProperties engineProperties) {
+    public WebClient healthCheckWebClient(EngineProperties engineProperties, HttpPoolProperties httpPoolProperties) {
         ConnectionProvider connectionProvider = ConnectionProvider.builder("pulsecheck-http-pool")
-                .maxConnections(MAX_CONNECTIONS)
-                .pendingAcquireTimeout(PENDING_ACQUIRE_TIMEOUT)
-                .maxIdleTime(MAX_IDLE_TIME)
+                .maxConnections(httpPoolProperties.maxConnections())
+                .pendingAcquireTimeout(Duration.ofMillis(httpPoolProperties.pendingAcquireTimeoutMs()))
+                .maxIdleTime(Duration.ofMillis(httpPoolProperties.maxIdleTimeMs()))
+                .maxLifeTime(Duration.ofMillis(httpPoolProperties.maxLifeTimeMs()))
+                .evictInBackground(Duration.ofMillis(httpPoolProperties.evictInBackgroundMs()))
                 .build();
 
         int connectTimeoutMs = (int) Math.min(engineProperties.defaultTimeoutMs(), Integer.MAX_VALUE);
