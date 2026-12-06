@@ -55,6 +55,10 @@ pulsecheck:
     scheduler-tick-ms: ${PULSECHECK_SCHEDULER_TICK_MS:5000}
     max-concurrency: ${PULSECHECK_MAX_CONCURRENCY:20}
     default-timeout-ms: ${PULSECHECK_DEFAULT_TIMEOUT_MS:5000}
+  sse:
+    heartbeat-seconds: ${PULSECHECK_SSE_HEARTBEAT_SECONDS:30}
+    max-subscribers: ${PULSECHECK_SSE_MAX_SUBSCRIBERS:100}
+    ticket-expiration-seconds: ${PULSECHECK_SSE_TICKET_EXPIRATION_SECONDS:30}
 
 management:
   health:

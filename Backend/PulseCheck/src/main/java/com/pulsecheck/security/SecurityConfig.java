@@ -12,10 +12,10 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.AuthenticationWebFilter;
 import org.springframework.security.web.server.authentication.ServerAuthenticationEntryPointFailureHandler;
 import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
+import org.springframework.security.web.server.header.ReferrerPolicyServerHttpHeadersWriter.ReferrerPolicy;
+import org.springframework.security.web.server.header.XFrameOptionsServerHttpHeadersWriter.Mode;
+import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
 
-/**
- * Stateless WebFlux security configuration backed by JWT Bearer authentication and Redis blacklist validation.
- */
 @Configuration
 @EnableWebFluxSecurity
 @EnableReactiveMethodSecurity
@@ -29,25 +29,39 @@ public class SecurityConfig {
             "/api/auth/reset-password"
     };
 
-    private static final String[] PUBLIC_ACTUATOR_ENDPOINTS = {
+    private static final String[] PUBLIC_HEALTH_ENDPOINTS = {
+            "/api/health",
             "/actuator/health",
             "/actuator/info"
     };
 
+    private static final String SSE_STREAM_ENDPOINT = "/api/monitors/stream";
+
     @Bean
     public SecurityWebFilterChain securityWebFilterChain(
             ServerHttpSecurity http,
-            JwtReactiveAuthenticationManager authenticationManager,
-            BearerTokenServerAuthenticationConverter authenticationConverter,
+            JwtReactiveAuthenticationManager jwtAuthenticationManager,
+            BearerTokenServerAuthenticationConverter bearerConverter,
+            SseTicketReactiveAuthenticationManager sseTicketAuthenticationManager,
+            SseTicketServerAuthenticationConverter sseTicketConverter,
             ProblemDetailAuthenticationEntryPoint authenticationEntryPoint,
             ProblemDetailAccessDeniedHandler accessDeniedHandler) {
 
-        AuthenticationWebFilter jwtAuthWebFilter = new AuthenticationWebFilter(authenticationManager);
-        jwtAuthWebFilter.setServerAuthenticationConverter(authenticationConverter);
-        jwtAuthWebFilter.setSecurityContextRepository(NoOpServerSecurityContextRepository.getInstance());
-        jwtAuthWebFilter.setAuthenticationFailureHandler(
-                new ServerAuthenticationEntryPointFailureHandler(authenticationEntryPoint)
+        ServerAuthenticationEntryPointFailureHandler failureHandler =
+                new ServerAuthenticationEntryPointFailureHandler(authenticationEntryPoint);
+
+        AuthenticationWebFilter sseTicketAuthWebFilter = new AuthenticationWebFilter(sseTicketAuthenticationManager);
+        sseTicketAuthWebFilter.setServerAuthenticationConverter(sseTicketConverter);
+        sseTicketAuthWebFilter.setRequiresAuthenticationMatcher(
+                ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, SSE_STREAM_ENDPOINT)
         );
+        sseTicketAuthWebFilter.setSecurityContextRepository(NoOpServerSecurityContextRepository.getInstance());
+        sseTicketAuthWebFilter.setAuthenticationFailureHandler(failureHandler);
+
+        AuthenticationWebFilter jwtAuthWebFilter = new AuthenticationWebFilter(jwtAuthenticationManager);
+        jwtAuthWebFilter.setServerAuthenticationConverter(bearerConverter);
+        jwtAuthWebFilter.setSecurityContextRepository(NoOpServerSecurityContextRepository.getInstance());
+        jwtAuthWebFilter.setAuthenticationFailureHandler(failureHandler);
 
         return http
                 .cors(Customizer.withDefaults())
@@ -56,14 +70,21 @@ public class SecurityConfig {
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
                 .logout(ServerHttpSecurity.LogoutSpec::disable)
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
+                .headers(headers -> headers
+                        .contentTypeOptions(Customizer.withDefaults())
+                        .frameOptions(frame -> frame.mode(Mode.DENY))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                        .permissionsPolicy(permissions -> permissions.policy("geolocation=(), microphone=(), camera=()")))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers(HttpMethod.POST, PUBLIC_AUTH_ENDPOINTS).permitAll()
-                        .pathMatchers(HttpMethod.GET, PUBLIC_ACTUATOR_ENDPOINTS).permitAll()
+                        .pathMatchers(HttpMethod.GET, PUBLIC_HEALTH_ENDPOINTS).permitAll()
                         .anyExchange().authenticated())
+                .addFilterBefore(sseTicketAuthWebFilter, SecurityWebFiltersOrder.AUTHENTICATION)
                 .addFilterAt(jwtAuthWebFilter, SecurityWebFiltersOrder.AUTHENTICATION)
                 .build();
     }

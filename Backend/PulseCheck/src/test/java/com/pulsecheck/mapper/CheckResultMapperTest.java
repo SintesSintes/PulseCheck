@@ -1,6 +1,7 @@
 package com.pulsecheck.mapper;
 
 import com.pulsecheck.dto.response.CheckResultResponse;
+import com.pulsecheck.dto.response.MonitorCheckEvent;
 import com.pulsecheck.entity.CheckResult;
 import com.pulsecheck.entity.MonitorStatus;
 import org.junit.jupiter.api.Test;
@@ -35,5 +36,26 @@ class CheckResultMapperTest {
         assertThat(response.latencyMs()).isEqualTo(180L);
         assertThat(response.errorMessage()).isEqualTo("Código HTTP inesperado: 503 (esperado 200)");
         assertThat(response.checkedAt()).isEqualTo(now);
+    }
+
+    @Test
+    void shouldMapCheckResultEntityToMonitorCheckEvent() {
+        Instant now = Instant.parse("2026-12-06T03:00:00Z");
+        CheckResult entity = CheckResult.builder()
+                .id("chk-2")
+                .monitorId("mon-2")
+                .status(MonitorStatus.UP)
+                .httpStatusCode(200)
+                .latencyMs(42L)
+                .checkedAt(now)
+                .build();
+
+        MonitorCheckEvent event = mapper.toEvent(entity);
+
+        assertThat(event.monitorId()).isEqualTo("mon-2");
+        assertThat(event.status()).isEqualTo(MonitorStatus.UP);
+        assertThat(event.httpStatusCode()).isEqualTo(200);
+        assertThat(event.latencyMs()).isEqualTo(42L);
+        assertThat(event.checkedAt()).isEqualTo(now);
     }
 }
