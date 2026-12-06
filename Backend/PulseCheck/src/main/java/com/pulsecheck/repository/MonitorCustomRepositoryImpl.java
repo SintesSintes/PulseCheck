@@ -68,4 +68,10 @@ public class MonitorCustomRepositoryImpl implements MonitorCustomRepository {
 
         return reactiveMongoTemplate.findAndModify(query, update, RETURN_NEW_OPTIONS, Monitor.class);
     }
+
+    @Override
+    public Mono<Monitor> findAndRemoveById(String id) {
+        Query query = Query.query(Criteria.where("_id").is(id));
+        return reactiveMongoTemplate.findAndRemove(query, Monitor.class);
+    }
 }

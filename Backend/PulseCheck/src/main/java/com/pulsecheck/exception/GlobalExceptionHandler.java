@@ -11,6 +11,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebInputException;
 
@@ -120,6 +121,30 @@ public class GlobalExceptionHandler {
             fieldErrors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
         }
         problem.setProperty(ERRORS_PROPERTY, fieldErrors);
+        return problem;
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ProblemDetail handleMethodValidationErrors(
+            HandlerMethodValidationException ex,
+            ServerHttpRequest request) {
+        ProblemDetail problem = buildProblem(
+                HttpStatus.BAD_REQUEST,
+                "Error de validación",
+                "Uno o más parámetros de la solicitud no cumplen las reglas de validación",
+                "validation-error",
+                request
+        );
+        Map<String, String> paramErrors = new LinkedHashMap<>();
+        ex.getParameterValidationResults().forEach(result -> {
+            String paramName = result.getMethodParameter().getParameterName();
+            String key = paramName != null ? paramName : "parameter";
+            result.getResolvableErrors().forEach(error -> {
+                String message = error.getDefaultMessage() != null ? error.getDefaultMessage() : "Parámetro inválido";
+                paramErrors.putIfAbsent(key, message);
+            });
+        });
+        problem.setProperty(ERRORS_PROPERTY, paramErrors);
         return problem;
     }
 

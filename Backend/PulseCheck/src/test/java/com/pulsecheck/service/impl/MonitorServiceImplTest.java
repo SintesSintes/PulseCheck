@@ -10,6 +10,7 @@ import com.pulsecheck.exception.ResourceNotFoundException;
 import com.pulsecheck.mapper.MonitorMapper;
 import com.pulsecheck.repository.CheckResultRepository;
 import com.pulsecheck.repository.MonitorRepository;
+import com.pulsecheck.service.engine.SsrfProtectionGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,9 @@ class MonitorServiceImplTest {
     @Mock
     private CheckResultRepository checkResultRepository;
 
+    @Mock
+    private SsrfProtectionGuard ssrfProtectionGuard;
+
     private MonitorServiceImpl monitorService;
 
     @BeforeEach
@@ -50,15 +54,16 @@ class MonitorServiceImplTest {
                 monitorRepository,
                 checkResultRepository,
                 new MonitorMapper(),
+                ssrfProtectionGuard,
                 Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
         );
     }
 
     @Test
-    void shouldCreateMonitorWithNormalizedUrlAndPendingStatus() {
+    void shouldCreateMonitorWithNormalizedUrlAndPendingStatusInSingleRoundTrip() {
         CreateMonitorRequest request = new CreateMonitorRequest(
                 "  API Pagos  ",
-                "HTTPS://API.Pagos.com/health",
+                "HTTPS://API.Pagos.com:443/health",
                 60,
                 3000,
                 200
@@ -76,7 +81,7 @@ class MonitorServiceImplTest {
                 .updatedAt(FIXED_NOW)
                 .build();
 
-        when(monitorRepository.existsByUrl("https://api.pagos.com/health")).thenReturn(Mono.just(false));
+        when(ssrfProtectionGuard.verifyAllowed("https://api.pagos.com/health")).thenReturn(Mono.empty());
         when(monitorRepository.save(any(Monitor.class))).thenReturn(Mono.just(persisted));
 
         StepVerifier.create(monitorService.create(request))
@@ -99,23 +104,26 @@ class MonitorServiceImplTest {
                 .expectError(InvalidUrlException.class)
                 .verify();
 
+        verifyNoInteractions(ssrfProtectionGuard, monitorRepository);
+    }
+
+    @Test
+    void shouldFailFastWhenSsrfGuardBlocksUrlOnCreate() {
+        CreateMonitorRequest request = new CreateMonitorRequest("Metadata", "http://169.254.169.254/latest", 60, 2000, 200);
+        when(ssrfProtectionGuard.verifyAllowed("http://169.254.169.254/latest"))
+                .thenReturn(Mono.error(new InvalidUrlException("Destino bloqueado por política de seguridad SSRF")));
+
+        StepVerifier.create(monitorService.create(request))
+                .expectError(InvalidUrlException.class)
+                .verify();
+
         verifyNoInteractions(monitorRepository);
     }
 
     @Test
-    void shouldReturnConflictWhenUrlAlreadyExists() {
+    void shouldMapDuplicateKeyExceptionToConflictOnCreate() {
         CreateMonitorRequest request = new CreateMonitorRequest("API", "https://api.example.com", 60, 2000, 200);
-        when(monitorRepository.existsByUrl("https://api.example.com")).thenReturn(Mono.just(true));
-
-        StepVerifier.create(monitorService.create(request))
-                .expectError(DuplicateResourceException.class)
-                .verify();
-    }
-
-    @Test
-    void shouldMapConcurrentDuplicateKeyExceptionToConflict() {
-        CreateMonitorRequest request = new CreateMonitorRequest("API", "https://api.example.com", 60, 2000, 200);
-        when(monitorRepository.existsByUrl("https://api.example.com")).thenReturn(Mono.just(false));
+        when(ssrfProtectionGuard.verifyAllowed("https://api.example.com")).thenReturn(Mono.empty());
         when(monitorRepository.save(any(Monitor.class))).thenReturn(Mono.error(new DuplicateKeyException("dup")));
 
         StepVerifier.create(monitorService.create(request))
@@ -146,7 +154,7 @@ class MonitorServiceImplTest {
     }
 
     @Test
-    void shouldUpdateMonitorAtomically() {
+    void shouldUpdateMonitorAtomicallyInSingleRoundTrip() {
         UpdateMonitorRequest request = new UpdateMonitorRequest("Nuevo", "https://nuevo.com/v2", 120, 5000, 204);
         Monitor updated = Monitor.builder()
                 .id("mon-1")
@@ -160,7 +168,7 @@ class MonitorServiceImplTest {
                 .updatedAt(FIXED_NOW)
                 .build();
 
-        when(monitorRepository.existsByUrlAndIdNot("https://nuevo.com/v2", "mon-1")).thenReturn(Mono.just(false));
+        when(ssrfProtectionGuard.verifyAllowed("https://nuevo.com/v2")).thenReturn(Mono.empty());
         when(monitorRepository.updateMonitorFields("mon-1", "Nuevo", "https://nuevo.com/v2", 120, 5000, 204, FIXED_NOW))
                 .thenReturn(Mono.just(updated));
 
@@ -174,13 +182,28 @@ class MonitorServiceImplTest {
     }
 
     @Test
-    void shouldRejectUpdateWhenUrlBelongsToAnotherMonitor() {
+    void shouldMapDuplicateKeyExceptionToConflictOnUpdate() {
         UpdateMonitorRequest request = new UpdateMonitorRequest("Nuevo", "https://taken.com", 120, 5000, 200);
-        when(monitorRepository.existsByUrlAndIdNot("https://taken.com", "mon-1")).thenReturn(Mono.just(true));
+        when(ssrfProtectionGuard.verifyAllowed("https://taken.com")).thenReturn(Mono.empty());
+        when(monitorRepository.updateMonitorFields("mon-1", "Nuevo", "https://taken.com", 120, 5000, 200, FIXED_NOW))
+                .thenReturn(Mono.error(new DuplicateKeyException("dup")));
 
         StepVerifier.create(monitorService.update("mon-1", request))
                 .expectError(DuplicateResourceException.class)
                 .verify();
+    }
+
+    @Test
+    void shouldFailFastWhenSsrfGuardBlocksUrlOnUpdate() {
+        UpdateMonitorRequest request = new UpdateMonitorRequest("Local", "http://127.0.0.1:8080", 120, 5000, 200);
+        when(ssrfProtectionGuard.verifyAllowed("http://127.0.0.1:8080"))
+                .thenReturn(Mono.error(new InvalidUrlException("Destino bloqueado por política de seguridad SSRF")));
+
+        StepVerifier.create(monitorService.update("mon-1", request))
+                .expectError(InvalidUrlException.class)
+                .verify();
+
+        verifyNoInteractions(monitorRepository);
     }
 
     @Test
@@ -210,17 +233,27 @@ class MonitorServiceImplTest {
     }
 
     @Test
-    void shouldDeleteCheckResultsInBulkBeforeDeletingMonitor() {
-        Monitor existing = Monitor.builder().id("mon-1").name("API").url("https://api.com").build();
-        when(monitorRepository.findById("mon-1")).thenReturn(Mono.just(existing));
+    void shouldRemoveMonitorAtomicallyBeforeBulkDeletingCheckResults() {
+        Monitor removed = Monitor.builder().id("mon-1").name("API").url("https://api.com").build();
+        when(monitorRepository.findAndRemoveById("mon-1")).thenReturn(Mono.just(removed));
         when(checkResultRepository.deleteAllByMonitorId("mon-1")).thenReturn(Mono.empty());
-        when(monitorRepository.deleteById("mon-1")).thenReturn(Mono.empty());
 
         StepVerifier.create(monitorService.delete("mon-1"))
                 .verifyComplete();
 
-        InOrder order = inOrder(checkResultRepository, monitorRepository);
+        InOrder order = inOrder(monitorRepository, checkResultRepository);
+        order.verify(monitorRepository).findAndRemoveById("mon-1");
         order.verify(checkResultRepository).deleteAllByMonitorId("mon-1");
-        order.verify(monitorRepository).deleteById("mon-1");
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenDeletingMissingMonitorWithoutTouchingCheckResults() {
+        when(monitorRepository.findAndRemoveById("missing")).thenReturn(Mono.empty());
+
+        StepVerifier.create(monitorService.delete("missing"))
+                .expectError(ResourceNotFoundException.class)
+                .verify();
+
+        verifyNoInteractions(checkResultRepository);
     }
 }

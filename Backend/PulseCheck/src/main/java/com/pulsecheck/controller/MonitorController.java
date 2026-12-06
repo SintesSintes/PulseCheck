@@ -7,6 +7,7 @@ import com.pulsecheck.dto.response.MonitorResponse;
 import com.pulsecheck.service.MonitorHistoryService;
 import com.pulsecheck.service.MonitorService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,6 +30,9 @@ import java.net.URI;
 @RequiredArgsConstructor
 public class MonitorController {
 
+    private static final String MONITOR_ID_PATTERN = "^[a-zA-Z0-9_-]{1,64}$";
+    private static final String MONITOR_ID_MESSAGE = "El identificador del monitor tiene un formato inválido";
+
     private final MonitorService monitorService;
     private final MonitorHistoryService monitorHistoryService;
 
@@ -46,34 +50,37 @@ public class MonitorController {
     }
 
     @GetMapping("/{id}")
-    public Mono<ResponseEntity<MonitorResponse>> findById(@PathVariable String id) {
+    public Mono<ResponseEntity<MonitorResponse>> findById(
+            @PathVariable @Pattern(regexp = MONITOR_ID_PATTERN, message = MONITOR_ID_MESSAGE) String id) {
         return monitorService.findById(id)
                 .map(ResponseEntity::ok);
     }
 
     @PutMapping("/{id}")
     public Mono<ResponseEntity<MonitorResponse>> update(
-            @PathVariable String id,
+            @PathVariable @Pattern(regexp = MONITOR_ID_PATTERN, message = MONITOR_ID_MESSAGE) String id,
             @Valid @RequestBody UpdateMonitorRequest request) {
         return monitorService.update(id, request)
                 .map(ResponseEntity::ok);
     }
 
     @PatchMapping("/{id}/toggle")
-    public Mono<ResponseEntity<MonitorResponse>> toggle(@PathVariable String id) {
+    public Mono<ResponseEntity<MonitorResponse>> toggle(
+            @PathVariable @Pattern(regexp = MONITOR_ID_PATTERN, message = MONITOR_ID_MESSAGE) String id) {
         return monitorService.toggle(id)
                 .map(ResponseEntity::ok);
     }
 
     @DeleteMapping("/{id}")
-    public Mono<ResponseEntity<Void>> delete(@PathVariable String id) {
+    public Mono<ResponseEntity<Void>> delete(
+            @PathVariable @Pattern(regexp = MONITOR_ID_PATTERN, message = MONITOR_ID_MESSAGE) String id) {
         return monitorService.delete(id)
                 .thenReturn(ResponseEntity.noContent().build());
     }
 
     @GetMapping("/{id}/history")
     public Mono<ResponseEntity<HistorySummaryResponse>> getHistory(
-            @PathVariable String id,
+            @PathVariable @Pattern(regexp = MONITOR_ID_PATTERN, message = MONITOR_ID_MESSAGE) String id,
             @RequestParam(name = "limit", required = false) Integer limit) {
         return monitorHistoryService.getHistory(id, limit)
                 .map(ResponseEntity::ok);

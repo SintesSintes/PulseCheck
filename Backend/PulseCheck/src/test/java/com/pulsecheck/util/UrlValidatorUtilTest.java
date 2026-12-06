@@ -18,6 +18,24 @@ class UrlValidatorUtilTest {
     }
 
     @Test
+    void shouldStripDefaultPortsAndRootTrailingSlash() {
+        assertThat(UrlValidatorUtil.validateAndNormalize("https://api.github.com:443/"))
+                .isEqualTo("https://api.github.com");
+        assertThat(UrlValidatorUtil.validateAndNormalize("http://example.com:80/status"))
+                .isEqualTo("http://example.com/status");
+        assertThat(UrlValidatorUtil.validateAndNormalize("https://api.github.com/"))
+                .isEqualTo("https://api.github.com");
+    }
+
+    @Test
+    void shouldPreserveNonDefaultPorts() {
+        assertThat(UrlValidatorUtil.validateAndNormalize("http://example.com:443/status"))
+                .isEqualTo("http://example.com:443/status");
+        assertThat(UrlValidatorUtil.validateAndNormalize("https://example.com:80/status"))
+                .isEqualTo("https://example.com:80/status");
+    }
+
+    @Test
     void shouldAcceptHttpUrlWithoutExplicitPort() {
         String normalized = UrlValidatorUtil.validateAndNormalize("http://localhost/api/health");
         assertThat(normalized).isEqualTo("http://localhost/api/health");

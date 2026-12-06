@@ -6,6 +6,8 @@ on:
       - main
       - "feat/**"
       - "chores/**"
+      - "refactor/**"
+      - "fix/**"
     paths:
       - "Backend/PulseCheck/**"
       - ".github/workflows/backend-ci.yml"
@@ -45,6 +47,14 @@ jobs:
           java-version: "21"
           cache: maven
           cache-dependency-path: Backend/PulseCheck/pom.xml
+
+      - name: Cache Maven Wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-mvnw-${{ hashFiles('Backend/PulseCheck/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-mvnw-
 
       - name: Ensure Maven Wrapper is executable
         run: chmod +x ./mvnw
