@@ -29,9 +29,7 @@ export class AuthService {
 
   readonly user = this._user.asReadonly();
   readonly initialized = this._initialized.asReadonly();
-  readonly isAuthenticated = computed(
-    () => this._accessToken() !== null && this._user() !== null,
-  );
+  readonly isAuthenticated = computed(() => this._accessToken() !== null && this._user() !== null);
 
   getAccessToken(): string | null {
     return this._accessToken();

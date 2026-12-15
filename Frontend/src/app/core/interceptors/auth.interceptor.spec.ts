@@ -43,7 +43,9 @@ describe('authInterceptor', () => {
 
   it('refreshes token once on 401 and retries protected request', () => {
     authService.login({ email: 'ana@empresa.com', password: 'Password1' }).subscribe();
-    httpMock.expectOne('/api/auth/login').flush({ ...REFRESHED_AUTH, accessToken: 'expired-token' });
+    httpMock
+      .expectOne('/api/auth/login')
+      .flush({ ...REFRESHED_AUTH, accessToken: 'expired-token' });
 
     let responseData: unknown = null;
     http.get('/api/monitors').subscribe((res) => {

@@ -15,7 +15,9 @@ import { MonitorSummaryBarComponent } from '../../components/monitor-summary-bar
         <div>
           <h1 class="text-2xl font-semibold tracking-tight text-text-primary">Monitores</h1>
           <p class="mt-1 text-sm text-text-secondary">
-            Sesión iniciada como {{ authService.user()?.fullName }} ({{ authService.user()?.email }}).
+            Sesión iniciada como {{ authService.user()?.fullName }} ({{
+              authService.user()?.email
+            }}).
           </p>
         </div>
       </header>

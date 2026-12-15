@@ -11,7 +11,13 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
         class="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-border-subtle bg-surface-elevated text-accent"
         aria-hidden="true"
       >
-        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <svg
+          class="h-6 w-6"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        >
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-7 4 14 3-7h4" />
         </svg>
       </div>

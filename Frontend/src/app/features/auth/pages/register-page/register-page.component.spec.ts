@@ -77,7 +77,11 @@ describe('RegisterPageComponent', () => {
 
     const req = httpMock.expectOne('/api/auth/register');
     req.flush(
-      { status: 409, title: 'Correo ya registrado', detail: 'El correo ya se encuentra registrado' },
+      {
+        status: 409,
+        title: 'Correo ya registrado',
+        detail: 'El correo ya se encuentra registrado',
+      },
       { status: 409, statusText: 'Conflict' },
     );
     fixture.detectChanges();
