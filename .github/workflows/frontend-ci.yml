@@ -1,0 +1,99 @@
+name: Frontend CI (PulseCheck)
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "chores/**"
+      - "refactor/**"
+      - "fix/**"
+    paths:
+      - "Frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+  NG_CLI_ANALYTICS: false
+
+jobs:
+  quality-and-build:
+    name: Lint, Typecheck, Unit Tests & Prod Build (Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: Frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24 with npm cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Cache Angular build cache
+        uses: actions/cache@v4
+        with:
+          path: Frontend/.angular/cache
+          key: ${{ runner.os }}-angular-${{ hashFiles('Frontend/package-lock.json', 'Frontend/angular.json', 'Frontend/tsconfig.json') }}
+          restore-keys: |
+            ${{ runner.os }}-angular-
+
+      - name: Install dependencies cleanly
+        run: npm ci --prefer-offline --no-audit
+
+      - name: Check formatting (Prettier)
+        run: npm run format:check
+
+      - name: Lint TypeScript and templates (ESLint)
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests (Vitest)
+        run: npm run test:ci
+
+      - name: Build production bundle and verify budgets
+        run: npm run build:prod
+
+  security-audit:
+    name: Production Dependency Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    defaults:
+      run:
+        working-directory: Frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Audit production dependencies (high/critical)
+        run: npm audit --omit=dev --audit-level=high
