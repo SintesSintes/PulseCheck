@@ -26,9 +26,15 @@ public record UpdateMonitorRequest(
         @Max(value = 30000, message = "El timeout máximo es de 30000 ms")
         Integer timeoutMs,
 
-        @NotNull(message = "El código de estado HTTP esperado es obligatorio")
         @Min(value = 100, message = "El código HTTP esperado debe estar entre 100 y 599")
         @Max(value = 599, message = "El código HTTP esperado debe estar entre 100 y 599")
         Integer expectedStatusCode
 ) implements MonitorTimingAware {
+    private static final int DEFAULT_EXPECTED_STATUS_CODE = 200;
+
+    public UpdateMonitorRequest {
+        if (expectedStatusCode == null) {
+            expectedStatusCode = DEFAULT_EXPECTED_STATUS_CODE;
+        }
+    }
 }

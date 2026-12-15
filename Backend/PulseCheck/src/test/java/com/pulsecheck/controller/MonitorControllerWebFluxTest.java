@@ -160,6 +160,62 @@ class MonitorControllerWebFluxTest {
     }
 
     @Test
+    void shouldDefaultExpectedStatusCodeTo200WhenOmittedOnCreate() {
+        Instant now = Instant.parse("2026-12-06T12:00:00Z");
+        MonitorResponse response = new MonitorResponse(
+                "mon-2",
+                "API Default",
+                "https://api.default.com",
+                30,
+                3000,
+                200,
+                true,
+                MonitorStatus.PENDING,
+                null,
+                null,
+                now,
+                now
+        );
+        when(monitorService.create(org.mockito.ArgumentMatchers.argThat(req -> req.expectedStatusCode().equals(200))))
+                .thenReturn(Mono.just(response));
+
+        String payloadWithoutExpectedStatus = """
+                {
+                  "name": "API Default",
+                  "url": "https://api.default.com",
+                  "intervalSeconds": 30,
+                  "timeoutMs": 3000
+                }
+                """;
+
+        webTestClient.post()
+                .uri("/api/monitors")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + validJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(payloadWithoutExpectedStatus)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.expectedStatusCode").isEqualTo(200);
+    }
+
+    @Test
+    void shouldRejectOutOfRangeExpectedStatusCodeWith400() {
+        CreateMonitorRequest invalidStatus = new CreateMonitorRequest("API", "https://api.example.com", 30, 3000, 99);
+
+        webTestClient.post()
+                .uri("/api/monitors")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + validJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(invalidStatus)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo(400)
+                .jsonPath("$.errors.expectedStatusCode").isEqualTo("El código HTTP esperado debe estar entre 100 y 599");
+    }
+
+    @Test
     void shouldRejectTimeoutGreaterOrEqualThanIntervalWith400FieldError() {
         CreateMonitorRequest invalidTimings = new CreateMonitorRequest("API", "https://api.example.com", 10, 15000, 200);
 
