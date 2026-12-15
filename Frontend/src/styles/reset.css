@@ -1,0 +1,21 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  font-family: var(--pc-font-sans);
+  background-color: var(--pc-bg-canvas);
+  color: var(--pc-text-primary);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
