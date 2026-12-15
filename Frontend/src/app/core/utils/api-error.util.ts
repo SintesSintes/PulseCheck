@@ -37,7 +37,8 @@ export function normalizeHttpError(error: unknown): NormalizedApiError {
       const rawTitle = body['title'];
       const rawDetail = body['detail'];
       const rawStatus = body['status'];
-      const title = typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle : 'Error en la solicitud';
+      const title =
+        typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle : 'Error en la solicitud';
       const detail =
         typeof rawDetail === 'string' && rawDetail.trim()
           ? rawDetail
@@ -57,7 +58,8 @@ export function normalizeHttpError(error: unknown): NormalizedApiError {
     return {
       status: error.status,
       title: 'Error en la solicitud',
-      message: typeof body === 'string' && body.trim() ? body : 'No se pudo completar la operación.',
+      message:
+        typeof body === 'string' && body.trim() ? body : 'No se pudo completar la operación.',
       fieldErrors: {},
       isNetworkError: false,
     };

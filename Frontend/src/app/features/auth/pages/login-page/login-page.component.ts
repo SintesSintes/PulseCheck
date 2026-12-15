@@ -76,12 +76,32 @@ import { AuthCardShellComponent } from '../../components/auth-card-shell.compone
               (click)="togglePasswordVisibility()"
             >
               @if (showPassword()) {
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 10.7A3 3 0 0014.3 14.4M9.9 5.1A9.8 9.8 0 0112 4.9c4.5 0 8.3 2.9 9.5 7.1a9.8 9.8 0 01-2.2 3.8M6.2 6.3A9.8 9.8 0 002.5 12c1.2 4.2 5 7.1 9.5 7.1 1.6 0 3.1-.4 4.5-1" />
+                <svg
+                  class="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M3 3l18 18M10.6 10.7A3 3 0 0014.3 14.4M9.9 5.1A9.8 9.8 0 0112 4.9c4.5 0 8.3 2.9 9.5 7.1a9.8 9.8 0 01-2.2 3.8M6.2 6.3A9.8 9.8 0 002.5 12c1.2 4.2 5 7.1 9.5 7.1 1.6 0 3.1-.4 4.5-1"
+                  />
                 </svg>
               } @else {
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12c1.2-4.2 5-7.1 9.5-7.1s8.3 2.9 9.5 7.1c-1.2 4.2-5 7.1-9.5 7.1s-8.3-2.9-9.5-7.1z" />
+                <svg
+                  class="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M2.5 12c1.2-4.2 5-7.1 9.5-7.1s8.3 2.9 9.5 7.1c-1.2 4.2-5 7.1-9.5 7.1s-8.3-2.9-9.5-7.1z"
+                  />
                   <circle cx="12" cy="12" r="3" />
                 </svg>
               }
@@ -112,7 +132,10 @@ import { AuthCardShellComponent } from '../../components/auth-card-shell.compone
 
       <p auth-footer>
         ¿No tienes una cuenta?
-        <a routerLink="/auth/register" class="font-medium text-accent transition hover:text-blue-300">
+        <a
+          routerLink="/auth/register"
+          class="font-medium text-accent transition hover:text-blue-300"
+        >
           Regístrate
         </a>
       </p>
