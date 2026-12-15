@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+@import './styles/reset.css';
+@import './styles/utilities.css';
+
+@theme {
+  --color-canvas: var(--pc-bg-canvas);
+  --color-surface: var(--pc-bg-surface);
+  --color-surface-elevated: var(--pc-bg-surface-elevated);
+  --color-input-bg: var(--pc-bg-input);
+  --color-border-subtle: var(--pc-border-subtle);
+  --color-border-default: var(--pc-border-default);
+  --color-text-primary: var(--pc-text-primary);
+  --color-text-secondary: var(--pc-text-secondary);
+  --color-text-muted: var(--pc-text-muted);
+  --color-accent: var(--pc-accent);
+  --color-accent-hover: var(--pc-accent-hover);
+  --color-status-up: var(--pc-status-up);
+  --color-status-down: var(--pc-status-down);
+  --color-status-timeout: var(--pc-status-timeout);
+  --color-status-paused: var(--pc-status-paused);
+  --color-status-reconnecting: var(--pc-status-reconnecting);
+  --font-sans: var(--pc-font-sans);
+  --font-mono: var(--pc-font-mono);
+}
