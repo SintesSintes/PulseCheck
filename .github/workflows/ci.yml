@@ -60,6 +60,15 @@ jobs:
           EMAIL_PROVIDER: None
         run: ./mvnw -B -ntp clean verify
 
+      - name: Scan Backend dependencies for HIGH/CRITICAL CVEs (Trivy)
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/Backend/PulseCheck:/src:ro" \
+            -v "${{ runner.temp }}/trivy-cache:/root/.cache" \
+            -v "$HOME/.m2:/root/.m2:ro" \
+            ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src/pom.xml
+
       - name: Upload Surefire & JaCoCo reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -141,22 +150,3 @@ jobs:
 
       - name: Audit production dependencies (high/critical)
         run: npm audit --omit=dev --audit-level=high
-
-  backend-security-scan:
-    name: Backend — Dependency Vulnerability Scan (Trivy)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Scan Backend dependencies for HIGH/CRITICAL CVEs
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scan-ref: Backend/PulseCheck
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
