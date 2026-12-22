@@ -55,6 +55,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleInvalidUrl(
             InvalidUrlException ex,
             ServerHttpRequest request) {
+        log.warn("[SECURITY] URL rechazada en {} (motivo={})", request.getPath().value(), ex.getMessage());
         return buildProblem(HttpStatus.BAD_REQUEST, "URL inválida", ex.getMessage(), "invalid-url", request);
     }
 
@@ -62,6 +63,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleInvalidCredentials(
             InvalidCredentialsException ex,
             ServerHttpRequest request) {
+        log.warn("[SECURITY] Credenciales inválidas en {}", request.getPath().value());
         return buildProblem(HttpStatus.UNAUTHORIZED, "No autorizado", ex.getMessage(), "invalid-credentials", request);
     }
 
@@ -69,6 +71,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleInvalidToken(
             InvalidTokenException ex,
             ServerHttpRequest request) {
+        log.warn("[SECURITY] Token inválido o expirado en {}", request.getPath().value());
         return buildProblem(HttpStatus.UNAUTHORIZED, "Token inválido", ex.getMessage(), "invalid-token", request);
     }
 
@@ -76,6 +79,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleInvalidResetToken(
             InvalidResetTokenException ex,
             ServerHttpRequest request) {
+        log.warn("[SECURITY] Token de recuperación inválido en {}", request.getPath().value());
         return buildProblem(HttpStatus.BAD_REQUEST, "Token de recuperación inválido", ex.getMessage(), "invalid-reset-token", request);
     }
 
@@ -83,6 +87,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleTooManySubscribers(
             TooManyStreamSubscribersException ex,
             ServerHttpRequest request) {
+        log.warn("[SECURITY] Límite de suscriptores SSE alcanzado en {}", request.getPath().value());
         return buildProblem(
                 HttpStatus.TOO_MANY_REQUESTS,
                 "Límite de conexiones alcanzado",
@@ -96,6 +101,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleAccessDenied(
             AccessDeniedException ex,
             ServerHttpRequest request) {
+        log.warn("[SECURITY] Acceso denegado en {}", request.getPath().value());
         return buildProblem(
                 HttpStatus.FORBIDDEN,
                 "Acceso denegado",

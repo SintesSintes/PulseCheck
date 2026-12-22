@@ -3,6 +3,7 @@ package com.pulsecheck.security;
 import com.pulsecheck.config.RateLimitProperties;
 import com.pulsecheck.security.store.RateLimiterStore;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
@@ -24,6 +25,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Set;
 
+@Slf4j
 @RequiredArgsConstructor
 public class RateLimitWebFilter implements WebFilter, Ordered {
 
@@ -34,6 +36,7 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
     private static final Set<String> STRICT_AUTH_PATHS = Set.of(
             "/api/auth/login",
             "/api/auth/register",
+            "/api/auth/refresh",
             "/api/auth/forgot-password",
             "/api/auth/reset-password"
     );
@@ -72,6 +75,13 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
                     response.getHeaders().set(HEADER_RATE_LIMIT_REMAINING, String.valueOf(decision.remaining()));
 
                     if (!decision.allowed()) {
+                        log.warn(
+                                "[SECURITY] Rate limit excedido (tier={}, path={}, clientIp={}, retryAfterSeconds={})",
+                                policy.tier(),
+                                path,
+                                clientIp,
+                                decision.retryAfterSeconds()
+                        );
                         return writeTooManyRequests(exchange, decision.retryAfterSeconds());
                     }
                     return chain.filter(exchange);
