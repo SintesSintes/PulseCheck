@@ -1,4 +1,4 @@
-name: Frontend CI (PulseCheck)
+name: PulseCheck CI
 
 on:
   push:
@@ -8,33 +8,77 @@ on:
       - "chores/**"
       - "refactor/**"
       - "fix/**"
-    paths:
-      - "Frontend/**"
-      - ".github/workflows/frontend-ci.yml"
   pull_request:
     branches:
       - main
-    paths:
-      - "Frontend/**"
-      - ".github/workflows/frontend-ci.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: frontend-ci-${{ github.workflow }}-${{ github.ref }}
+  group: pulsecheck-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  CI: true
-  NG_CLI_ANALYTICS: false
-
 jobs:
-  quality-and-build:
-    name: Lint, Typecheck, Unit Tests & Prod Build (Node 24)
+  backend:
+    name: Backend — Build, Unit Tests & JaCoCo (Java 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: Backend/PulseCheck
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin) with Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: Backend/PulseCheck/pom.xml
+
+      - name: Cache Maven Wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-mvnw-${{ hashFiles('Backend/PulseCheck/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-mvnw-
+
+      - name: Ensure Maven Wrapper is executable
+        run: chmod +x ./mvnw
+
+      - name: Compile, run unit tests, and generate JaCoCo report
+        env:
+          SPRING_PROFILES_ACTIVE: test
+          TOKEN_STORE_PROVIDER: None
+          EMAIL_PROVIDER: None
+        run: ./mvnw -B -ntp clean verify
+
+      - name: Upload Surefire & JaCoCo reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: |
+            Backend/PulseCheck/target/surefire-reports/
+            Backend/PulseCheck/target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  frontend:
+    name: Frontend — Lint, Typecheck, Vitest & Prod Build (Node 24)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    env:
+      CI: true
+      NG_CLI_ANALYTICS: false
 
     defaults:
       run:
@@ -77,8 +121,8 @@ jobs:
       - name: Build production bundle and verify budgets
         run: npm run build:prod
 
-  security-audit:
-    name: Production Dependency Audit
+  frontend-security-audit:
+    name: Frontend — Production Dependency Audit
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

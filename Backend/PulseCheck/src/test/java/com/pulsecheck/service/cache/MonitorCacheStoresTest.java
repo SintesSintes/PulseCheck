@@ -72,6 +72,30 @@ class MonitorCacheStoresTest {
         StepVerifier.create(store.putMonitor(updated)).verifyComplete();
         clock.advanceSeconds(61);
         StepVerifier.create(store.getMonitorById("mon-1")).verifyComplete();
+
+        StepVerifier.create(store.putAllMonitors(List.of(updated))).verifyComplete();
+        clock.advanceSeconds(61);
+        StepVerifier.create(store.getAllMonitors()).verifyComplete();
+
+        StepVerifier.create(store.putHistory("mon-1", 50, history50)).verifyComplete();
+        StepVerifier.create(store.getHistory("mon-1", 50))
+                .assertNext(loaded -> assertThat(loaded.uptimePercentage()).isEqualTo(100.0))
+                .verifyComplete();
+        clock.advanceSeconds(31);
+        StepVerifier.create(store.getHistory("mon-1", 50)).verifyComplete();
+
+        StepVerifier.create(store.evictOnMonitorDeleted("mon-1")).verifyComplete();
+        StepVerifier.create(store.getMonitorById("mon-1")).verifyComplete();
+
+        InMemoryMonitorCacheStore disabledStore =
+                new InMemoryMonitorCacheStore(new CacheProperties(false, 60L, 30L), clock);
+        StepVerifier.create(disabledStore.putAllMonitors(List.of(initial))).verifyComplete();
+        StepVerifier.create(disabledStore.putMonitor(initial)).verifyComplete();
+        StepVerifier.create(disabledStore.putHistory("mon-1", 50, history50)).verifyComplete();
+        StepVerifier.create(disabledStore.getAllMonitors()).verifyComplete();
+        StepVerifier.create(disabledStore.getMonitorById("mon-1")).verifyComplete();
+        StepVerifier.create(disabledStore.getHistory("mon-1", 50)).verifyComplete();
+        StepVerifier.create(disabledStore.evictOnMonitorMutation(updated)).verifyComplete();
     }
 
     @Test
@@ -126,6 +150,42 @@ class MonitorCacheStoresTest {
 
         when(valueOps.get("cache:monitors:all")).thenReturn(Mono.error(new RuntimeException("Redis timeout")));
         StepVerifier.create(store.getAllMonitors()).verifyComplete();
+
+        String allJson = mapper.writeValueAsString(List.of(monitor));
+        when(valueOps.set(eq("cache:monitors:all"), eq(allJson), eq(Duration.ofSeconds(60)))).thenReturn(Mono.just(true));
+        when(valueOps.get("cache:monitors:all")).thenReturn(Mono.just(allJson));
+        StepVerifier.create(store.putAllMonitors(List.of(monitor))).verifyComplete();
+        StepVerifier.create(store.getAllMonitors())
+                .assertNext(items -> assertThat(items).hasSize(1))
+                .verifyComplete();
+
+        String historyJson = mapper.writeValueAsString(history);
+        when(valueOps.get("cache:monitors:history:mon-1:50")).thenReturn(Mono.just(historyJson));
+        StepVerifier.create(store.getHistory("mon-1", 50))
+                .assertNext(loaded -> assertThat(loaded.monitorId()).isEqualTo("mon-1"))
+                .verifyComplete();
+
+        when(redisTemplate.delete("cache:monitors:all")).thenReturn(Mono.just(1L));
+        StepVerifier.create(store.evictOnMonitorMutation(monitor)).verifyComplete();
+        verify(redisTemplate).delete("cache:monitors:all");
+
+        StepVerifier.create(store.evictOnMonitorDeleted("mon-1")).verifyComplete();
+        StepVerifier.create(store.evictOnMonitorDeleted(null)).verifyComplete();
+
+        RedisMonitorCacheStore disabledRedis = new RedisMonitorCacheStore(
+                redisTemplate,
+                new CacheProperties(false, 60L, 30L),
+                mapper
+        );
+        when(redisTemplate.delete("cache:monitors:id:mon-1")).thenReturn(Mono.just(1L));
+        StepVerifier.create(disabledRedis.getAllMonitors()).verifyComplete();
+        StepVerifier.create(disabledRedis.putAllMonitors(List.of(monitor))).verifyComplete();
+        StepVerifier.create(disabledRedis.getMonitorById("mon-1")).verifyComplete();
+        StepVerifier.create(disabledRedis.putMonitor(monitor)).verifyComplete();
+        StepVerifier.create(disabledRedis.getHistory("mon-1", 50)).verifyComplete();
+        StepVerifier.create(disabledRedis.putHistory("mon-1", 50, history)).verifyComplete();
+        StepVerifier.create(disabledRedis.evictOnMonitorMutation(monitor)).verifyComplete();
+        verify(redisTemplate).delete("cache:monitors:id:mon-1");
     }
 
     private MonitorResponse sampleMonitor(String id, String name, MonitorStatus status) {

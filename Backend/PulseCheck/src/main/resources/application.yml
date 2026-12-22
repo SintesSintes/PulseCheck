@@ -6,6 +6,9 @@ spring:
     name: pulsecheck-backend
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  mongodb:
+    uri: ${MONGO_URI:mongodb://pulsecheck_user:changeme_secret@localhost:27017/pulsecheck_db?authSource=admin}
+    database: ${MONGO_DATABASE:pulsecheck_db}
   data:
     mongodb:
       uri: ${MONGO_URI:mongodb://pulsecheck_user:changeme_secret@localhost:27017/pulsecheck_db?authSource=admin}
