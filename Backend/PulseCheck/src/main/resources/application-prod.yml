@@ -1,0 +1,10 @@
+# Hardened defaults for production deployments (OWASP A01 / A02 / A04)
+server:
+  forward-headers-strategy: framework
+
+pulsecheck:
+  security:
+    cookie:
+      secure: ${AUTH_COOKIE_SECURE:true}
+  engine:
+    allow-private-networks: ${PULSECHECK_ALLOW_PRIVATE_NETWORKS:false}
