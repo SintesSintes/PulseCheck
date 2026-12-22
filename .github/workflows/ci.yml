@@ -43,7 +43,7 @@ jobs:
           cache-dependency-path: Backend/PulseCheck/pom.xml
 
       - name: Cache Maven Wrapper distribution
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/wrapper
           key: ${{ runner.os }}-mvnw-${{ hashFiles('Backend/PulseCheck/.mvn/wrapper/maven-wrapper.properties') }}
@@ -105,7 +105,7 @@ jobs:
           cache-dependency-path: Frontend/package-lock.json
 
       - name: Cache Angular build cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: Frontend/.angular/cache
           key: ${{ runner.os }}-angular-${{ hashFiles('Frontend/package-lock.json', 'Frontend/angular.json', 'Frontend/tsconfig.json') }}
